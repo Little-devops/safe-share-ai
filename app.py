@@ -1,3 +1,4 @@
+from scam_model import check_scam
 import streamlit as st
 import re
 import io
@@ -245,3 +246,14 @@ with tab5:
 
 st.write("---")
 st.caption("Safe Share AI | Share panna munnadi, oru nimisham check pannunga.")
+st.header("🤖 Scam Message Check (ML)")
+msg = st.text_area("Message paste pannunga", key="scam_msg")
+if st.button("Check Message"):
+    if msg:
+        result, confidence = check_scam(msg)
+        if result == "Scam":
+            st.error(f"⚠️ Scam Message ({confidence}% sure)")
+        else:
+            st.success(f"✅ Safe Message ({confidence}% sure)")
+    else:
+        st.warning("Mudhal la message paste pannunga")
