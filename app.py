@@ -2,6 +2,7 @@ import streamlit as st
 import re
 import io
 from collections import Counter
+from urllib.parse import urlparse
 from PIL import Image, ImageDraw
 import pytesseract
 import PyPDF2
@@ -60,6 +61,46 @@ def check_text(text, purpose):
                 safe = re.sub(pattern, f"[{name} REMOVED]", safe, flags=re.IGNORECASE)
     return risks, min(score, 100), safe, allowed_found
 
+def check_link(url):
+    warnings = []
+    score = 0
+    if not url.startswith("http"):
+        url = "http://" + url
+    parsed = urlparse(url)
+    domain = parsed.netloc.lower()
+    if parsed.scheme != "https":
+        warnings.append("Indha link HTTPS illa. Safe link la https irukum.")
+        score += 20
+    if re.match(r"^\d{1,3}(\.\d{1,3}){3}", domain):
+        warnings.append("Website peru ku badhila number (IP address) iruku. Idhu scam link ah irukalam.")
+        score += 30
+    shorteners = ["bit.ly", "tinyurl", "t.co", "goo.gl", "cutt.ly", "rb.gy"]
+    if any(s in domain for s in shorteners):
+        warnings.append("Idhu short link. Ulla enna website iruku nu theriyadhu.")
+        score += 25
+    if "@" in url:
+        warnings.append("Link la @ symbol iruku. Idha vechu unga kanna emaathalam.")
+        score += 25
+    if domain.count("-") >= 2:
+        warnings.append("Website perula neraya '-' iruku. Fake website la ipdi irukum.")
+        score += 15
+    if domain.count(".") >= 3:
+        warnings.append("Website perula neraya dots iruku. Original website maari kaata try pandraanga.")
+        score += 15
+    scam_words = ["free", "prize", "winner", "lottery", "gift", "claim", "reward", "offer", "kyc", "verify", "login", "bank", "update"]
+    found_words = [w for w in scam_words if w in url.lower()]
+    if found_words:
+        warnings.append(f"Link la sandhegamaana varthaigal iruku: {', '.join(found_words)}")
+        score += 10 * len(found_words)
+    fake_brands = ["sbi", "hdfc", "icici", "paytm", "phonepe", "gpay", "amazon", "flipkart", "whatsapp", "instagram"]
+    real_domains = ["sbi.co.in", "hdfcbank.com", "icicibank.com", "paytm.com", "phonepe.com", "pay.google.com", "amazon.in", "amazon.com", "flipkart.com", "whatsapp.com", "instagram.com"]
+    for brand in fake_brands:
+        if brand in domain and not any(domain.endswith(d) for d in real_domains):
+            warnings.append(f"Link la '{brand}' peru iruku, aana idhu original {brand} website illa.")
+            score += 35
+            break
+    return warnings, min(score, 100), domain
+
 def show_result(text, purpose):
     risks, score, safe, allowed_found = check_text(text, purpose)
     st.session_state.history.append({
@@ -81,6 +122,20 @@ def show_result(text, purpose):
         st.success("✅ Safe! Risk edhuvum illa.")
         st.metric("Risk Score", "0 / 100")
         safe = text
+    report = f"Safe Share AI - Risk Report\nPurpose: {purpose}\nRisk Score: {score} / 100\n\nRisks Found:\n"
+    if risks:
+        for name, reason in risks:
+            report += f"- {name}: {reason}\n"
+    else:
+        report += "- Risk edhuvum illa\n"
+    report += f"\nSafe Version:\n{safe}\n"
+    st.download_button(
+        label="📥 Risk Report Download Pannu",
+        data=report,
+        file_name="risk_report.txt",
+        mime="text/plain",
+        key=f"report_{len(st.session_state.history)}"
+    )
     return risks, score, safe
 
 def make_safe_image(image, purpose):
@@ -96,7 +151,7 @@ def make_safe_image(image, purpose):
             draw.rectangle([x-2, y-2, x+w+2, y+h+2], fill="black")
     return safe_image
 
-tab1, tab2, tab3, tab4 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check", "📊 Dashboard"])
+tab1, tab2, tab3, tab4, tab5 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check", "🔗 Link Check", "📊 Dashboard"])
 
 with tab1:
     purpose1 = st.selectbox("Purpose enna?", ["Assignment", "WhatsApp Status", "Instagram", "Resume"], key="p1")
@@ -141,20 +196,36 @@ with tab3:
             st.write(f"Total pages: {len(reader.pages)}")
             if pdf_text.strip():
                 risks, score, safe = show_result(pdf_text, purpose3)
-                st.download_button(
-                    label="Safe Text Download Pannu",
-                    data=safe,
-                    file_name="safe_version.txt",
-                    mime="text/plain"
-                )
             else:
                 st.error("Indha PDF la text padikka mudiyala. Idhu scan panna PDF ah irukalam.")
 
 with tab4:
+    st.write("WhatsApp, SMS la vandha link ah inga paste panni check pannunga.")
+    link = st.text_input("Link paste pannunga")
+    if st.button("Link Check Pannu"):
+        if link:
+            warnings, score, domain = check_link(link)
+            st.write(f"**Website:** {domain}")
+            st.metric("Risk Score", f"{score} / 100")
+            if score >= 50:
+                st.error("🚨 Indha link romba danger! Click pannaadhinga.")
+            elif score >= 20:
+                st.warning("⚠️ Indha link sandhegama iruku. Careful ah irunga.")
+            else:
+                st.success("✅ Indha link la periya prachana theriyala.")
+            for w in warnings:
+                st.write(f"- {w}")
+            st.session_state.history.append({
+                "Purpose": "Link Check",
+                "Risk Score": score,
+                "Risks": ["Fake Link"] if score >= 20 else [],
+            })
+
+with tab5:
     st.subheader("📊 Dashboard")
     history = st.session_state.history
     if not history:
-        st.info("Innum check edhuvum pannala. Mudhal la Text, Screenshot, illa PDF check pannunga.")
+        st.info("Innum check edhuvum pannala. Mudhal la Text, Screenshot, PDF, illa Link check pannunga.")
     else:
         total = len(history)
         avg_score = sum(h["Risk Score"] for h in history) / total
