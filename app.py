@@ -17,7 +17,7 @@ with st.sidebar:
     st.write("4. Risk irundha, Safe Version ah share pannunga")
     st.write("---")
     st.write("**Kandupudikura data:**")
-    st.write("Phone, Email, OTP, Aadhaar, Password, Bank Account, UPI ID, Register Number, Date of Birth")
+    st.write("Phone, Email, OTP, Aadhaar, PAN, ATM Card, Password, Bank Account, IFSC, UPI ID, Vehicle Number, Register Number, Date of Birth")
 
 def check_text(text, purpose):
     risks = []
@@ -30,12 +30,16 @@ def check_text(text, purpose):
         "Instagram": [],
     }
     patterns = [
+        (r"\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b", "ATM Card Number", "ATM card number vechu unga bank la irundhu panam edukka try pannalam.", 40),
         (r"\b\d{4}\s\d{4}\s\d{4}\b", "Aadhaar Number", "Aadhaar number vechu unga identity ah misuse pannalam.", 35),
+        (r"\b[A-Z]{5}\d{4}[A-Z]\b", "PAN Card Number", "PAN card number vechu unga peru la loan edukka try pannalam.", 35),
+        (r"\b[A-Z]{4}0[A-Z0-9]{6}\b", "IFSC Code", "IFSC code-um account number-um serndha bank fraud panna mudiyum.", 20),
         (r"password\s*[:=]\s*\S+", "Password", "Password thericha, unga account ah vera yaarum open pannidalam.", 35),
-        (r"[\w\.-]+@[\w\.-]+\.\w+", "Email", "Email vechu spam, fake link anupalam.", 15),
         (r"\b[\w\.-]+@(okaxis|okhdfcbank|okicici|oksbi|paytm|ybl|upi)\b", "UPI ID", "UPI ID vechu unga bank details kandupudikka try pannalam.", 25),
+        (r"[\w\.-]+@[\w\.-]+\.\w+", "Email", "Email vechu spam, fake link anupalam.", 15),
         (r"\b\d{2}[/-]\d{2}[/-]\d{4}\b", "Date of Birth", "Date of birth vechu unga account password guess pannalam.", 15),
         (r"\b[6-9]\d{9}\b", "Phone Number", "Phone number vechu spam call, scam varalam.", 20),
+        (r"\b[A-Z]{2}\d{2}[A-Z]{1,2}\d{4}\b", "Vehicle Number", "Vehicle number vechu unga veedu address kandupudikka try pannalam.", 15),
         (r"\b\d{2}[A-Z]{2}\d{4}\b", "Register Number", "Register number vechu unga college details theriyalam.", 10),
         (r"\b\d{6}\b", "OTP", "OTP share panna, unga account ah vera yaarum open pannidalam.", 30),
         (r"\b\d{11,18}\b", "Bank Account Number", "Bank account number vechu fraud panna try pannalam.", 30),
