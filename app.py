@@ -1,5 +1,5 @@
 from scam_model import check_scam
-from database import init_db, save_history, get_history
+from database import init_db, save_history, get_history, register_user, login_user
 import streamlit as st
 import re
 import io
@@ -19,21 +19,41 @@ if "history" not in st.session_state:
 
 if not st.session_state.logged_in:
     st.title("🛡️ Safe Share AI")
-    st.subheader("🔐 Login Pannunga")
-    username = st.text_input("Username")
-    password = st.text_input("Password", type="password")
-    if st.button("Login"):
-        if username == "admin" and password == "admin123":
-            st.session_state.logged_in = True
-            st.rerun()
-        else:
-            st.error("Username illa password thappu!")
+    st.write("Welcome! Share panna munnadi, oru nimisham check pannunga.")
+    login_tab, register_tab = st.tabs(["🔐 Login", "📝 Register"])
+
+    with login_tab:
+        username = st.text_input("Username", key="login_user")
+        show = st.checkbox("Password kaattu", key="show1")
+        password = st.text_input("Password", type="default" if show else "password", key="login_pass")
+        if st.button("Login", use_container_width=True):
+            if login_user(username, password):
+                st.session_state.logged_in = True
+                st.session_state.username = username
+                st.rerun()
+            else:
+                st.error("Username illa password thappu! Account illana Register pannunga.")
+
+    with register_tab:
+        new_user = st.text_input("Pudhu Username", key="reg_user")
+        show2 = st.checkbox("Password kaattu", key="show2")
+        new_pass = st.text_input("Pudhu Password", type="default" if show2 else "password", key="reg_pass")
+        if st.button("Register", use_container_width=True):
+            if not new_user or not new_pass:
+                st.warning("Username-um password-um podunga.")
+            elif len(new_pass) < 6:
+                st.warning("Password kammi la 6 letter irukanum.")
+            elif register_user(new_user, new_pass):
+                st.success("✅ Account ready! Ippo Login tab la login pannunga.")
+            else:
+                st.error("Indha username already iruku. Vera peru try pannunga.")
     st.stop()
 
 st.title("🛡️ Safe Share AI")
 st.write("Share panna munnadi check pannunga. Unga private data safe ah iruka nu paarunga.")
 
 with st.sidebar:
+    st.write(f"👋 Welcome, **{st.session_state.get('username', '')}**")
     st.header("Epdi use pannanum?")
     st.write("1. Purpose select pannunga")
     st.write("2. Text paste pannunga, illa screenshot / PDF upload pannunga")
