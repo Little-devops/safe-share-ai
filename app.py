@@ -11,6 +11,36 @@ import PyPDF2
 
 st.set_page_config(page_title="Safe Share AI", page_icon="🛡️")
 init_db()
+st.markdown("""
+<style>
+.stApp {
+    background: linear-gradient(135deg, #EFF6FF, #F8FAFC);
+}
+h1 {
+    color: #1D4ED8;
+    text-align: center;
+}
+.stButton > button {
+    background: linear-gradient(90deg, #2563EB, #06B6D4);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 10px;
+    font-weight: bold;
+    width: 100%;
+}
+.stButton > button:hover {
+    background: linear-gradient(90deg, #1D4ED8, #0891B2);
+    color: white;
+}
+div[data-testid="stMetric"] {
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+</style>
+""", unsafe_allow_html=True)
 
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
