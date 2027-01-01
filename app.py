@@ -1,11 +1,15 @@
 import streamlit as st
 import re
 import io
+from collections import Counter
 from PIL import Image, ImageDraw
 import pytesseract
 import PyPDF2
 
 st.set_page_config(page_title="Safe Share AI", page_icon="🛡️")
+
+if "history" not in st.session_state:
+    st.session_state.history = []
 
 st.title("🛡️ Safe Share AI")
 st.write("Share panna munnadi check pannunga. Unga private data safe ah iruka nu paarunga.")
@@ -58,6 +62,11 @@ def check_text(text, purpose):
 
 def show_result(text, purpose):
     risks, score, safe, allowed_found = check_text(text, purpose)
+    st.session_state.history.append({
+        "Purpose": purpose,
+        "Risk Score": score,
+        "Risks": [name for name, reason in risks],
+    })
     for name in allowed_found:
         st.info(f"ℹ️ {name}: {purpose} ku idha share pannalam, prachana illa.")
     if risks:
@@ -87,7 +96,7 @@ def make_safe_image(image, purpose):
             draw.rectangle([x-2, y-2, x+w+2, y+h+2], fill="black")
     return safe_image
 
-tab1, tab2, tab3 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check"])
+tab1, tab2, tab3, tab4 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check", "📊 Dashboard"])
 
 with tab1:
     purpose1 = st.selectbox("Purpose enna?", ["Assignment", "WhatsApp Status", "Instagram", "Resume"], key="p1")
@@ -140,6 +149,28 @@ with tab3:
                 )
             else:
                 st.error("Indha PDF la text padikka mudiyala. Idhu scan panna PDF ah irukalam.")
+
+with tab4:
+    st.subheader("📊 Dashboard")
+    history = st.session_state.history
+    if not history:
+        st.info("Innum check edhuvum pannala. Mudhal la Text, Screenshot, illa PDF check pannunga.")
+    else:
+        total = len(history)
+        avg_score = sum(h["Risk Score"] for h in history) / total
+        col1, col2 = st.columns(2)
+        col1.metric("Total Checks", total)
+        col2.metric("Average Risk Score", f"{avg_score:.0f} / 100")
+        all_risks = []
+        for h in history:
+            all_risks.extend(h["Risks"])
+        if all_risks:
+            st.write("**Endha risk adhigama varudhu:**")
+            st.bar_chart(dict(Counter(all_risks)))
+        st.write("**Check History:**")
+        for i, h in enumerate(history, 1):
+            risks_text = ", ".join(h["Risks"]) if h["Risks"] else "Risk illa"
+            st.write(f"{i}. {h['Purpose']} | Risk Score: {h['Risk Score']} | {risks_text}")
 
 st.write("---")
 st.caption("Safe Share AI | Share panna munnadi, oru nimisham check pannunga.")
