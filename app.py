@@ -1,4 +1,5 @@
 from scam_model import check_scam
+from database import init_db, save_history, get_history
 import streamlit as st
 import re
 import io
@@ -9,9 +10,25 @@ import pytesseract
 import PyPDF2
 
 st.set_page_config(page_title="Safe Share AI", page_icon="🛡️")
+init_db()
 
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
 if "history" not in st.session_state:
     st.session_state.history = []
+
+if not st.session_state.logged_in:
+    st.title("🛡️ Safe Share AI")
+    st.subheader("🔐 Login Pannunga")
+    username = st.text_input("Username")
+    password = st.text_input("Password", type="password")
+    if st.button("Login"):
+        if username == "admin" and password == "admin123":
+            st.session_state.logged_in = True
+            st.rerun()
+        else:
+            st.error("Username illa password thappu!")
+    st.stop()
 
 st.title("🛡️ Safe Share AI")
 st.write("Share panna munnadi check pannunga. Unga private data safe ah iruka nu paarunga.")
@@ -25,6 +42,10 @@ with st.sidebar:
     st.write("---")
     st.write("**Kandupudikura data:**")
     st.write("Phone, Email, OTP, Aadhaar, PAN, ATM Card, Password, Bank Account, IFSC, UPI ID, Vehicle Number, Register Number, Date of Birth")
+    st.write("---")
+    if st.button("Logout"):
+        st.session_state.logged_in = False
+        st.rerun()
 
 def check_text(text, purpose):
     risks = []
@@ -109,6 +130,7 @@ def show_result(text, purpose):
         "Risk Score": score,
         "Risks": [name for name, reason in risks],
     })
+    save_history(purpose, f"Risk Score: {score}")
     for name in allowed_found:
         st.info(f"ℹ️ {name}: {purpose} ku idha share pannalam, prachana illa.")
     if risks:
@@ -152,7 +174,7 @@ def make_safe_image(image, purpose):
             draw.rectangle([x-2, y-2, x+w+2, y+h+2], fill="black")
     return safe_image
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check", "🔗 Link Check", "📊 Dashboard"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check", "🔗 Link Check", "🤖 Scam Message (ML)", "📊 Dashboard"])
 
 with tab1:
     purpose1 = st.selectbox("Purpose enna?", ["Assignment", "WhatsApp Status", "Instagram", "Resume"], key="p1")
@@ -221,13 +243,31 @@ with tab4:
                 "Risk Score": score,
                 "Risks": ["Fake Link"] if score >= 20 else [],
             })
+            save_history("Link Check", f"Risk Score: {score}")
 
 with tab5:
+    st.write("WhatsApp, SMS la vandha message ah paste pannunga. ML model adhu scam ah safe ah nu sollum.")
+    msg = st.text_area("Message paste pannunga", key="scam_msg")
+    if st.button("Check Message"):
+        if msg:
+            result, confidence = check_scam(msg)
+            save_history("Scam Message (ML)", result)
+            st.session_state.history.append({
+                "Purpose": "Scam Message (ML)",
+                "Risk Score": int(confidence) if result == "Scam" else 0,
+                "Risks": ["Scam Message"] if result == "Scam" else [],
+            })
+            if result == "Scam":
+                st.error(f"⚠️ Scam Message ({confidence}% sure)")
+            else:
+                st.success(f"✅ Safe Message ({confidence}% sure)")
+        else:
+            st.warning("Mudhal la message paste pannunga")
+
+with tab6:
     st.subheader("📊 Dashboard")
     history = st.session_state.history
-    if not history:
-        st.info("Innum check edhuvum pannala. Mudhal la Text, Screenshot, PDF, illa Link check pannunga.")
-    else:
+    if history:
         total = len(history)
         avg_score = sum(h["Risk Score"] for h in history) / total
         col1, col2 = st.columns(2)
@@ -239,21 +279,13 @@ with tab5:
         if all_risks:
             st.write("**Endha risk adhigama varudhu:**")
             st.bar_chart(dict(Counter(all_risks)))
-        st.write("**Check History:**")
-        for i, h in enumerate(history, 1):
-            risks_text = ", ".join(h["Risks"]) if h["Risks"] else "Risk illa"
-            st.write(f"{i}. {h['Purpose']} | Risk Score: {h['Risk Score']} | {risks_text}")
+    st.write("**🗄️ Database History:**")
+    db_rows = get_history()
+    if not db_rows:
+        st.info("Innum check edhuvum pannala.")
+    else:
+        for check_type, result, date in db_rows:
+            st.write(f"{date} | {check_type} | {result}")
 
 st.write("---")
 st.caption("Safe Share AI | Share panna munnadi, oru nimisham check pannunga.")
-st.header("🤖 Scam Message Check (ML)")
-msg = st.text_area("Message paste pannunga", key="scam_msg")
-if st.button("Check Message"):
-    if msg:
-        result, confidence = check_scam(msg)
-        if result == "Scam":
-            st.error(f"⚠️ Scam Message ({confidence}% sure)")
-        else:
-            st.success(f"✅ Safe Message ({confidence}% sure)")
-    else:
-        st.warning("Mudhal la message paste pannunga")
