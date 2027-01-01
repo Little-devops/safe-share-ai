@@ -3,6 +3,7 @@ import re
 import io
 from PIL import Image, ImageDraw
 import pytesseract
+import PyPDF2
 
 st.set_page_config(page_title="Safe Share AI", page_icon="🛡️")
 
@@ -12,7 +13,7 @@ st.write("Share panna munnadi check pannunga. Unga private data safe ah iruka nu
 with st.sidebar:
     st.header("Epdi use pannanum?")
     st.write("1. Purpose select pannunga")
-    st.write("2. Text paste pannunga, illa screenshot upload pannunga")
+    st.write("2. Text paste pannunga, illa screenshot / PDF upload pannunga")
     st.write("3. Check button click pannunga")
     st.write("4. Risk irundha, Safe Version ah share pannunga")
     st.write("---")
@@ -70,7 +71,8 @@ def show_result(text, purpose):
     else:
         st.success("✅ Safe! Risk edhuvum illa.")
         st.metric("Risk Score", "0 / 100")
-    return risks
+        safe = text
+    return risks, score, safe
 
 def make_safe_image(image, purpose):
     data = pytesseract.image_to_data(image, output_type=pytesseract.Output.DICT)
@@ -85,7 +87,7 @@ def make_safe_image(image, purpose):
             draw.rectangle([x-2, y-2, x+w+2, y+h+2], fill="black")
     return safe_image
 
-tab1, tab2 = st.tabs(["📝 Text Check", "📸 Screenshot Check"])
+tab1, tab2, tab3 = st.tabs(["📝 Text Check", "📸 Screenshot Check", "📄 PDF Check"])
 
 with tab1:
     purpose1 = st.selectbox("Purpose enna?", ["Assignment", "WhatsApp Status", "Instagram", "Resume"], key="p1")
@@ -104,7 +106,7 @@ with tab2:
             extracted = pytesseract.image_to_string(image)
             st.subheader("Screenshot la irundhu padicha text:")
             st.write(extracted)
-            risks = show_result(extracted, purpose2)
+            risks, score, safe = show_result(extracted, purpose2)
             if risks:
                 st.subheader("Safe Screenshot (risk data maraichachu)")
                 safe_image = make_safe_image(image, purpose2)
@@ -117,6 +119,27 @@ with tab2:
                     file_name="safe_screenshot.png",
                     mime="image/png"
                 )
+
+with tab3:
+    purpose3 = st.selectbox("Purpose enna?", ["Assignment", "WhatsApp Status", "Instagram", "Resume"], key="p3")
+    pdf_file = st.file_uploader("PDF upload pannunga", type=["pdf"])
+    if pdf_file:
+        if st.button("PDF Check Pannu"):
+            reader = PyPDF2.PdfReader(pdf_file)
+            pdf_text = ""
+            for page in reader.pages:
+                pdf_text += (page.extract_text() or "") + "\n"
+            st.write(f"Total pages: {len(reader.pages)}")
+            if pdf_text.strip():
+                risks, score, safe = show_result(pdf_text, purpose3)
+                st.download_button(
+                    label="Safe Text Download Pannu",
+                    data=safe,
+                    file_name="safe_version.txt",
+                    mime="text/plain"
+                )
+            else:
+                st.error("Indha PDF la text padikka mudiyala. Idhu scan panna PDF ah irukalam.")
 
 st.write("---")
 st.caption("Safe Share AI | Share panna munnadi, oru nimisham check pannunga.")
